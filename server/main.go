@@ -1,13 +1,29 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"os"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
 )
 
-func main() {
+var DB = connectToDatabase(os.Getenv("DATABASE_URL"))
+
+func connectToDatabase(s string) *pgx.Conn {
+	c, err := pgx.Connect(context.Background(), s)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Unable to connect to database: %v\n", err)
+		os.Exit(1)
+	}
+
+	return c
+}
+
+func generateRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -18,5 +34,10 @@ func main() {
 
 	r.Get("/tickets", getAllTickets)
 
-	http.ListenAndServe(":8000", r)
+	return r
+}
+
+func main() {
+	defer DB.Close(context.Background())
+	http.ListenAndServe(":8000", generateRouter())
 }
