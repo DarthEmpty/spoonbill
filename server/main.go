@@ -8,36 +8,44 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var DB = connectToDatabase(os.Getenv("DATABASE_URL"))
+type DBHandler struct {
+	conn *pgxpool.Pool
+}
 
-func connectToDatabase(s string) *pgx.Conn {
-	c, err := pgx.Connect(context.Background(), s)
+func connectToDatabase(ctx context.Context, url string) (conn *pgxpool.Pool) {
+	conn, err := pgxpool.New(ctx, url)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Unable to connect to database: %v\n", err)
 		os.Exit(1)
 	}
 
-	return c
+	return
 }
 
-func generateRouter() *chi.Mux {
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Use(middleware.Recoverer)
+func generateRouter(db *DBHandler) (rtr *chi.Mux) {
+	rtr = chi.NewRouter()
+	rtr.Use(middleware.Logger)
+	rtr.Use(middleware.Recoverer)
+	rtr.Use(middleware.CleanPath)
 
-	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+	rtr.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Welcome to Spoonbill - the ticketing system that gets things right"))
 	})
 
-	r.Get("/tickets", getAllTickets)
+	rtr.Get("/tickets", db.getAllTickets)
 
-	return r
+	return
 }
 
 func main() {
-	defer DB.Close(context.Background())
-	http.ListenAndServe(":8000", generateRouter())
+	ctx := context.Background()
+
+	conn := connectToDatabase(ctx, os.Getenv("DATABASE_URL"))
+	defer conn.Close()
+
+	db := &DBHandler{conn: conn}
+	http.ListenAndServe(":8000", generateRouter(db))
 }

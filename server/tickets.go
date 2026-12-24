@@ -1,29 +1,30 @@
 package main
 
 import (
-	"context"
 	"encoding/json/v2"
-	"fmt"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
 )
 
-func getAllTickets(w http.ResponseWriter, r *http.Request) {
-	res, _ := DB.Query(context.Background(), "SELECT * FROM tickets")
+func (db *DBHandler) getAllTickets(w http.ResponseWriter, r *http.Request) {
+	res, err := db.conn.Query(r.Context(), "SELECT * FROM tickets")
+	if err != nil {
+		panic("Unable to complete database query.")
+	}
+
 	data, err := pgx.CollectRows(res, pgx.RowToMap)
 	if err != nil {
-		c := http.StatusInternalServerError
-		e := fmt.Sprintf("Error %d: %s - %s", c, http.StatusText(c), err.Error())
-		http.Error(w, e, c)
+		panic("Unable to collect rows from database response.")
 	}
 
 	bytes, err := json.Marshal(data)
 	if err != nil {
-		c := http.StatusInternalServerError
-		e := fmt.Sprintf("Error %d: %s - %s", c, http.StatusText(c), err.Error())
-		http.Error(w, e, c)
+		panic("Unable to convert database rows to JSON.")
 	}
 
-	w.Write(bytes)
+	_, err = w.Write(bytes)
+	if err != nil {
+		panic("Unable to write response.")
+	}
 }
