@@ -1,18 +1,16 @@
--- Create a new table 'users' with a primary key and columns
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     first_name TEXT NOT NULL,
     last_name TEXT NOT NULL,
-    email_address TEXT NOT NULL
+    email_address TEXT UNIQUE NOT NULL
 );
 
 CREATE TABLE admins (
-    id INTEGER UNIQUE REFERENCES users (id)
+    id INTEGER PRIMARY KEY REFERENCES users (id)
 );
 
 CREATE TYPE STATUS AS ENUM ('new', 'open', 'paused', 'resolved', 'closed', 'cancelled');
 
--- Create a new table 'tickets' with a primary key and columns
 CREATE TABLE tickets (
     id SERIAL PRIMARY KEY,
     is_incident BOOLEAN NOT NULL,
